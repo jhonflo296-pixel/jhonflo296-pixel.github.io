@@ -8,6 +8,7 @@ import { InteractiveProfileFace } from './InteractiveProfileFace';
 
 export function Hero() {
   const progressRef = useRef<HTMLSpanElement>(null);
+  const faceStageRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     return onFrame(() => {
@@ -99,9 +100,27 @@ export function Hero() {
           </div>
         </div>
 
-        {/* Right column: interactive WebGL2 elastic face with 14 expressions + elastic portrait toggle */}
-        <InteractiveProfileFace />
+        {/* Right column: sleek dark-glass profile card frame (WebGL2 face renders above so pulls spill freely like Otis) */}
+        <div className="relative mx-auto w-full max-w-[390px] overflow-hidden rounded-[28px] border border-white/[0.14] bg-[#0b0f18]/92 shadow-[0_24px_70px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.12)] lg:ml-auto lg:mr-0 lg:max-w-[420px]">
+          <div
+            ref={faceStageRef}
+            className="relative aspect-[4/4.3] w-full overflow-hidden lg:aspect-[4/5]"
+          >
+            {/* Halo sutil de fondo para integrar el personaje con el azul cian del portafolio */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0"
+              style={{
+                background:
+                  'radial-gradient(circle at 50% 42%, rgba(56, 189, 248, 0.20) 0%, rgba(11, 15, 24, 0.92) 64%, #05070c 100%)',
+              }}
+            />
+          </div>
+        </div>
       </div>
+
+      {/* Interactive WebGL2 elastic face canvas spanning the hero so taffy pulls spill freely over the card */}
+      <InteractiveProfileFace stageRef={faceStageRef} />
 
       {/* Bottom telemetry & concrete numbers */}
       <div className="relative z-10 mx-auto mt-6 w-full max-w-[1380px] px-5 sm:px-8">

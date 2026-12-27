@@ -1,11 +1,10 @@
 import { faceRig } from '../content';
 
 /**
- * Motor WebGL2 de malla elástica (efecto chicle) con resorte amortiguado,
- * rubor reactivo al estiramiento y transición suave entre 14 expresiones.
- * Soporta dos modos:
- * - 'avatar': disco circular oscuro + 14 expresiones WebP transparentes con recorte de busto.
- * - 'portrait': retrato completo con encuadre cover y la misma deformación elástica.
+ * Motor WebGL2 de malla elástica (efecto chicle / taffy-face), calibrado al comportamiento
+ * original de Otis: cuadrícula densa 128×128, arrastre gaussiano que permite estirar hasta
+ * 1.1× del busto con rubber-banding suave, resorte amortiguado con rebote en 3 subpasos,
+ * rubor reactivo en mejillas/nariz y crossfade entre las 14 expresiones de Richy.
  */
 
 const GRID = 128;
@@ -15,22 +14,19 @@ const SPRING = 260;
 const DAMPING = 11;
 const FADE = 0.09; // crossfade entre expresiones en segundos
 
-export type FaceMode = 'avatar' | 'portrait';
-
 const faceVert = `#version 300 es
 in vec2 aUv;
 uniform vec2 uView;
-uniform vec4 uStage; // x, y, w, h
+uniform vec3 uStage;
 uniform vec4 uGrab[${SLOTS}];
 out vec2 vUv;
 out float vStretch;
 void main() {
-  vec2 p = uStage.xy + aUv * uStage.zw;
-  float refSize = max(uStage.z, uStage.w);
+  vec2 p = uStage.xy + aUv * uStage.z;
   float s = 0.0;
   for (int i = 0; i < ${SLOTS}; i++) {
     vec2 d = aUv - uGrab[i].xy;
-    float len = length(uGrab[i].zw) / max(refSize, 1.0);
+    float len = length(uGrab[i].zw) / max(uStage.z, 1.0);
     float sig = ${SIGMA} * (1.0 + 0.35 * len);
     float w = exp(-dot(d, d) / (2.0 * sig * sig));
     p += uGrab[i].zw * w;
@@ -50,13 +46,10 @@ uniform sampler2D uA;
 uniform sampler2D uB;
 uniform float uMix;
 uniform vec4 uDisc;
-uniform float uUseDisc;
 uniform float uFlush;
 uniform vec4 uCheeks;
 uniform vec4 uFace;
 uniform vec3 uNose;
-uniform vec2 uUvScale;
-uniform vec2 uUvOffset;
 out vec4 outColor;
 
 float blob(vec2 p, vec2 c, float r) {
@@ -65,18 +58,16 @@ float blob(vec2 p, vec2 c, float r) {
 }
 
 void main() {
-  vec2 sampleUv = vUv * uUvScale + uUvOffset;
-  vec4 c = mix(texture(uA, sampleUv), texture(uB, sampleUv), uMix);
+  vec4 c = mix(texture(uA, vUv), texture(uB, vUv), uMix);
 
-  if (uUseDisc > 0.5) {
-    // Debajo del centro del disco el busto se recorta suavemente; arriba sobresale la cabeza.
-    float inDisc = 1.0 - smoothstep(uDisc.z - uDisc.w, uDisc.z + uDisc.w, length(vUv - uDisc.xy));
-    c *= max(step(vUv.y, uDisc.y), inDisc);
-  }
+  // Debajo del centro del disco el busto se recorta suavemente; arriba la cabeza sobresale.
+  float inDisc = 1.0 - smoothstep(uDisc.z - uDisc.w, uDisc.z + uDisc.w, length(vUv - uDisc.xy));
+  c *= max(step(vUv.y, uDisc.y), inDisc);
 
-  // Rubor en mejillas y nariz al estirar demasiado el rostro.
+  // Rubor en mejillas y nariz primero, luego todo el rostro cuando se estira prolongadamente.
+  // Solo aplica a píxeles de piel (rojo por encima de azul), manteniendo ojos, dientes y ropa intactos.
   vec3 rgb = c.a > 0.0 ? c.rgb / c.a : vec3(0.0);
-  float skin = smoothstep(0.04, 0.16, rgb.r - rgb.b);
+  float skin = smoothstep(0.05, 0.17, rgb.r - rgb.b);
   float blush = blob(vUv, uCheeks.xy, 0.055) + blob(vUv, uCheeks.zw, 0.055) + 0.8 * blob(vUv, uNose.xy, uNose.z);
   vec2 e = (vUv - uFace.xy) / uFace.zw;
   float face = 1.0 - smoothstep(0.55, 1.05, length(e));
@@ -91,12 +82,12 @@ void main() {
 const discVert = `#version 300 es
 in vec2 aUv;
 uniform vec2 uView;
-uniform vec4 uStage;
+uniform vec3 uStage;
 uniform vec3 uDisc;
 out vec2 vP;
 void main() {
   vP = (aUv * 2.0 - 1.0) * (uDisc.z + 0.01);
-  vec2 p = uStage.xy + (uDisc.xy + vP) * uStage.zw;
+  vec2 p = uStage.xy + (uDisc.xy + vP) * uStage.z;
   vec2 c = p / max(uView, vec2(1.0)) * 2.0 - 1.0;
   gl_Position = vec4(c.x, -c.y, 0.0, 1.0);
 }`;
@@ -126,7 +117,7 @@ type Slot = {
   live: boolean;
 };
 
-export type StageBox = { x: number; y: number; w: number; h: number };
+export type Stage = { x: number; y: number; size: number };
 
 function compile(gl: WebGL2RenderingContext, vs: string, fs: string) {
   const prog = gl.createProgram()!;
@@ -182,17 +173,15 @@ export class FaceEngine {
     ty: 0,
     live: false,
   }));
-  private stage: StageBox = { x: 0, y: 0, w: 1, h: 1 };
+  private stage: Stage = { x: 0, y: 0, size: 1 };
   private view = { w: 1, h: 1, dpr: 1 };
   private texA: string;
   private texB: string;
-  private mix = 0;
+  private mix = 1;
   private lastHeld = 0;
   private raf = 0;
   private last = 0;
   private discColor: [number, number, number];
-  private mode: FaceMode = 'avatar';
-  private paused = false;
   private lost = false;
 
   constructor(
@@ -224,13 +213,10 @@ export class FaceEngine {
       'uB',
       'uMix',
       'uDisc',
-      'uUseDisc',
       'uFlush',
       'uCheeks',
       'uFace',
       'uNose',
-      'uUvScale',
-      'uUvOffset',
     ]);
     this.du = getUniforms(gl, this.discProg, ['uView', 'uStage', 'uDisc', 'uAa', 'uColor']);
 
@@ -255,7 +241,7 @@ export class FaceEngine {
     this.faceVao = this.vao(this.faceProg, uv, idx);
     this.discVao = this.vao(this.discProg, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), null);
 
-    // Copia alpha de baja resolución para detectar clics sobre píxeles opacos del avatar.
+    // Copia alpha de baja resolución para hit-testing preciso sobre el busto.
     const c = document.createElement('canvas');
     c.width = c.height = this.alphaSize;
     const ctx = c.getContext('2d', { willReadFrequently: true })!;
@@ -308,7 +294,7 @@ export class FaceEngine {
     return tex;
   }
 
-  /** Precarga el resto de expresiones para que los cambios no tengan tirones. */
+  /** Precarga el resto de expresiones una a una para evitar tirones en el primer cambio. */
   warm() {
     const keys = [...this.images.keys()].filter((k) => !this.textures.has(k));
     const next = () => {
@@ -321,42 +307,14 @@ export class FaceEngine {
     next();
   }
 
-  setMode(mode: FaceMode, key: string) {
-    this.mode = mode;
-    this.texA = key;
-    this.texB = key;
-    this.mix = 1;
-    // Suavizar deformaciones residuales al cambiar de modo
-    for (const s of this.slots) {
-      s.pointer = null;
-    }
-    this.updateStageForMode();
-  }
-
-  setPaused(paused: boolean) {
-    this.paused = paused;
-  }
-
   resize(w: number, h: number, dpr: number) {
     this.view = { w: Math.max(1, w), h: Math.max(1, h), dpr };
     this.canvas.width = Math.max(1, Math.round(w * dpr));
     this.canvas.height = Math.max(1, Math.round(h * dpr));
-    this.updateStageForMode();
   }
 
-  private updateStageForMode() {
-    const { w, h } = this.view;
-    if (this.mode === 'portrait') {
-      this.stage = { x: 0, y: 0, w, h };
-    } else {
-      const size = Math.min(w, h) * 0.96;
-      this.stage = {
-        x: (w - size) / 2,
-        y: Math.max(8, (h - size) * 0.54),
-        w: size,
-        h: size,
-      };
-    }
+  setStage(stage: Stage) {
+    this.stage = stage;
   }
 
   setFace(key: string) {
@@ -369,10 +327,9 @@ export class FaceEngine {
   private displace(u: number, v: number) {
     let dx = 0;
     let dy = 0;
-    const refSize = Math.max(this.stage.w, this.stage.h);
     for (const s of this.slots) {
       if (!s.live) continue;
-      const len = Math.hypot(s.ox, s.oy) / Math.max(refSize, 1);
+      const len = Math.hypot(s.ox, s.oy) / Math.max(this.stage.size, 1);
       const sig = SIGMA * (1 + 0.35 * len);
       const w = Math.exp(-((u - s.ax) ** 2 + (v - s.ay) ** 2) / (2 * sig * sig));
       dx += s.ox * w;
@@ -381,19 +338,17 @@ export class FaceEngine {
     return [dx, dy];
   }
 
+  /** UV en reposo bajo un punto del canvas (deshaciendo rebotes activos), o null fuera del recorte. */
   pick(px: number, py: number) {
-    const { x, y, w, h } = this.stage;
-    let u = (px - x) / Math.max(w, 1);
-    let v = (py - y) / Math.max(h, 1);
+    const { x, y, size } = this.stage;
+    let u = (px - x) / Math.max(size, 1);
+    let v = (py - y) / Math.max(size, 1);
     for (let i = 0; i < 5; i++) {
       const [dx, dy] = this.displace(u, v);
-      u = (px - dx - x) / Math.max(w, 1);
-      v = (py - dy - y) / Math.max(h, 1);
+      u = (px - dx - x) / Math.max(size, 1);
+      v = (py - dy - y) / Math.max(size, 1);
     }
     if (u < 0 || v < 0 || u >= 1 || v >= 1) return null;
-    if (this.mode === 'portrait') {
-      return { u, v };
-    }
     const { disc } = faceRig;
     if (v > disc.y && Math.hypot(u - disc.x, v - disc.y) > disc.r) return null;
     const a =
@@ -417,13 +372,14 @@ export class FaceEngine {
   drag(pointer: number, px: number, py: number) {
     const s = this.slots.find((slot) => slot.pointer === pointer);
     if (!s) return;
-    const { x, y, w, h } = this.stage;
+    const { x, y, size } = this.stage;
+    // Igual que Otis: limita al hero canvas y aplica rubber-band tanh hasta 1.1× del busto.
     const cx = Math.min(Math.max(px, 4), this.view.w - 4);
     const cy = Math.min(Math.max(py, 4), this.view.h - 4);
-    const tx = cx - (x + s.ax * w);
-    const ty = cy - (y + s.ay * h);
+    const tx = cx - (x + s.ax * size);
+    const ty = cy - (y + s.ay * size);
     const len = Math.hypot(tx, ty);
-    const max = Math.min(w, h) * 0.72;
+    const max = size * 1.1;
     const k = len > 0 ? (max * Math.tanh(len / max)) / len : 0;
     s.tx = tx * k;
     s.ty = ty * k;
@@ -434,18 +390,19 @@ export class FaceEngine {
     if (s) s.pointer = null;
   }
 
+  /** Toque corto: pequeño impulso elástico para que el rostro rebote al cambiar de expresión. */
   poke(u: number, v: number) {
     const s = this.slots.find((slot) => !slot.live);
     if (!s) return;
-    const refSize = Math.min(this.stage.w, this.stage.h);
+    const { size } = this.stage;
     Object.assign(s, {
       pointer: null,
       ax: u,
       ay: v,
       ox: 0,
       oy: 0,
-      vx: (0.5 - u) * refSize * 2.2,
-      vy: refSize * 0.9,
+      vx: (0.5 - u) * size * 2.2,
+      vy: size * 0.9,
       live: true,
     });
   }
@@ -455,23 +412,17 @@ export class FaceEngine {
   }
 
   get stretch() {
-    const refSize = Math.max(1, Math.min(this.stage.w, this.stage.h));
-    return Math.max(0, ...this.slots.map((s) => (s.live ? Math.hypot(s.ox, s.oy) / refSize : 0)));
-  }
-
-  getStageCenter() {
-    return {
-      cx: this.stage.x + this.stage.w / 2,
-      cy: this.stage.y + this.stage.h / 2,
-      size: Math.min(this.stage.w, this.stage.h),
-    };
+    return Math.max(
+      0,
+      ...this.slots.map((s) => (s.live ? Math.hypot(s.ox, s.oy) / Math.max(this.stage.size, 1) : 0)),
+    );
   }
 
   start() {
     if (this.raf) return;
     const tick = (t: number) => {
       this.raf = requestAnimationFrame(tick);
-      if (this.paused || document.hidden || this.lost) {
+      if (document.hidden || this.lost) {
         this.last = t;
         return;
       }
@@ -524,65 +475,40 @@ export class FaceEngine {
     }
   }
 
-  private computeCoverUv(key: string): { scale: [number, number]; offset: [number, number] } {
-    if (this.mode !== 'portrait') {
-      return { scale: [1, 1], offset: [0, 0] };
-    }
-    const img = this.images.get(key);
-    if (!img || !img.naturalWidth || !img.naturalHeight) {
-      return { scale: [1, 1], offset: [0, 0] };
-    }
-    const imgRatio = img.naturalWidth / img.naturalHeight;
-    const boxRatio = this.stage.w / Math.max(this.stage.h, 1);
-    if (boxRatio > imgRatio) {
-      const sy = imgRatio / boxRatio;
-      return { scale: [1, sy], offset: [0, (1 - sy) * 0.22] }; // bias slightly toward top for portrait
-    }
-    const sx = boxRatio / imgRatio;
-    return { scale: [sx, 1], offset: [(1 - sx) * 0.5, 0] };
-  }
-
   private draw() {
     const gl = this.gl;
     const { w, h, dpr } = this.view;
-    const stage = this.stage;
+    const { x, y, size } = this.stage;
     const { disc, cheeks, face, nose } = faceRig;
 
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
 
-    if (this.mode === 'avatar') {
-      gl.useProgram(this.discProg);
-      gl.uniform2f(this.du.uView, w, h);
-      gl.uniform4f(this.du.uStage, stage.x, stage.y, stage.w, stage.h);
-      gl.uniform3f(this.du.uDisc, disc.x, disc.y, disc.r);
-      gl.uniform1f(this.du.uAa, 1 / Math.max(1, stage.w * dpr));
-      gl.uniform3f(this.du.uColor, ...this.discColor);
-      gl.bindVertexArray(this.discVao);
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    }
+    gl.useProgram(this.discProg);
+    gl.uniform2f(this.du.uView, w, h);
+    gl.uniform3f(this.du.uStage, x, y, size);
+    gl.uniform3f(this.du.uDisc, disc.x, disc.y, disc.r);
+    gl.uniform1f(this.du.uAa, 1 / Math.max(1, size * dpr));
+    gl.uniform3f(this.du.uColor, ...this.discColor);
+    gl.bindVertexArray(this.discVao);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
     const texA = this.texture(this.texA);
     const texB = this.texture(this.texB);
     if (!texA || !texB) return;
 
-    const uvCfg = this.computeCoverUv(this.texB);
-
     gl.useProgram(this.faceProg);
     gl.uniform2f(this.fu.uView, w, h);
-    gl.uniform4f(this.fu.uStage, stage.x, stage.y, stage.w, stage.h);
+    gl.uniform3f(this.fu.uStage, x, y, size);
     const g = new Float32Array(SLOTS * 4);
     this.slots.forEach((s, i) => s.live && g.set([s.ax, s.ay, s.ox, s.oy], i * 4));
     gl.uniform4fv(this.fu.uGrab, g);
-    gl.uniform4f(this.fu.uDisc, disc.x, disc.y, disc.r, 1 / Math.max(1, stage.w * dpr));
-    gl.uniform1f(this.fu.uUseDisc, this.mode === 'avatar' ? 1.0 : 0.0);
+    gl.uniform4f(this.fu.uDisc, disc.x, disc.y, disc.r, 1 / Math.max(1, size * dpr));
     gl.uniform1f(this.fu.uFlush, this.flush);
     gl.uniform4f(this.fu.uCheeks, cheeks[0].x, cheeks[0].y, cheeks[1].x, cheeks[1].y);
     gl.uniform4f(this.fu.uFace, face.x, face.y, face.rx, face.ry);
     gl.uniform3f(this.fu.uNose, nose.x, nose.y, nose.r);
-    gl.uniform2f(this.fu.uUvScale, uvCfg.scale[0], uvCfg.scale[1]);
-    gl.uniform2f(this.fu.uUvOffset, uvCfg.offset[0], uvCfg.offset[1]);
     gl.uniform1f(this.fu.uMix, this.mix);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, texA);

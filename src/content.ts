@@ -13,7 +13,7 @@ export const profile = {
   email: 'richyflowers18@gmail.com',
   githubUrl: 'https://github.com/jhonflo296-pixel',
   githubHandle: '@jhonflo296-pixel',
-  avatarUrl: '/faces/base.webp?v=richy3',
+  avatarUrl: '/faces/base.webp?v=richy4',
   heroEyebrow: 'Ingeniería de Sistemas · IA · Web 3D',
   heroLead:
     'Estudiante de Ingeniería de Sistemas en Perú. Diseño y programo productos digitales completos: desde sistemas logísticos con rastreo GPS y automatizaciones con visión artificial hasta experiencias 3D que corren fluidas en cualquier navegador.',
@@ -321,20 +321,20 @@ export const contact = {
  * para el motor elástico WebGL2 de la tarjeta de perfil.
  */
 export const faceExpressions = {
-  base: { src: '/faces/base.webp?v=richy3', mood: 'tranquilo' },
-  l_left: { src: '/faces/l_left.webp?v=richy3', mood: 'observando' },
-  l_right: { src: '/faces/l_right.webp?v=richy3', mood: 'observando' },
-  x_cross: { src: '/faces/x_cross.webp?v=richy3', mood: 'sospechoso' },
-  x_tongue: { src: '/faces/x_tongue.webp?v=richy3', mood: 'burlón' },
-  x_shock: { src: '/faces/x_shock.webp?v=richy3', mood: 'sorprendido' },
-  x_laugh: { src: '/faces/x_laugh.webp?v=richy3', mood: 'riendo' },
-  x_skeptic: { src: '/faces/x_skeptic.webp?v=richy3', mood: 'escéptico' },
-  x_whistle: { src: '/faces/x_whistle.webp?v=richy3', mood: 'inocente' },
-  x_smug: { src: '/faces/x_smug.webp?v=richy3', mood: 'presumido' },
-  x_dizzy: { src: '/faces/x_dizzy.webp?v=richy3', mood: 'viendo estrellas' },
-  g_grimace: { src: '/faces/g_grimace.webp?v=richy3', mood: 'aplastado' },
-  g_ouch: { src: '/faces/g_ouch.webp?v=richy3', mood: 'AUCH' },
-  g_squish: { src: '/faces/g_squish.webp?v=richy3', mood: 'pellizcado' },
+  base: { src: '/faces/base.webp?v=richy4', mood: 'tranquilo' },
+  l_left: { src: '/faces/l_left.webp?v=richy4', mood: 'observando' },
+  l_right: { src: '/faces/l_right.webp?v=richy4', mood: 'observando' },
+  x_cross: { src: '/faces/x_cross.webp?v=richy4', mood: 'sospechoso' },
+  x_tongue: { src: '/faces/x_tongue.webp?v=richy4', mood: 'burlón' },
+  x_shock: { src: '/faces/x_shock.webp?v=richy4', mood: 'sorprendido' },
+  x_laugh: { src: '/faces/x_laugh.webp?v=richy4', mood: 'riendo' },
+  x_skeptic: { src: '/faces/x_skeptic.webp?v=richy4', mood: 'escéptico' },
+  x_whistle: { src: '/faces/x_whistle.webp?v=richy4', mood: 'inocente' },
+  x_smug: { src: '/faces/x_smug.webp?v=richy4', mood: 'presumido' },
+  x_dizzy: { src: '/faces/x_dizzy.webp?v=richy4', mood: 'viendo estrellas' },
+  g_grimace: { src: '/faces/g_grimace.webp?v=richy4', mood: 'aplastado' },
+  g_ouch: { src: '/faces/g_ouch.webp?v=richy4', mood: 'AUCH' },
+  g_squish: { src: '/faces/g_squish.webp?v=richy4', mood: 'pellizcado' },
 } as const;
 
 export type FaceKey = keyof typeof faceExpressions;
@@ -357,7 +357,7 @@ export const clickCycleFaces: FaceKey[] = [
   'x_dizzy',
 ];
 
-/** Expresiones al soltar un jalón elástico. */
+/** Expresiones al soltar un jalón elástico (mismo pool expresivo que Otis). */
 export const releaseFaces: FaceKey[] = [
   'x_tongue',
   'x_laugh',
@@ -365,18 +365,17 @@ export const releaseFaces: FaceKey[] = [
   'x_whistle',
   'x_smug',
   'x_cross',
-  'x_shock',
 ];
 
-/** Puntos de referencia en espacio UV (0–1, v desde arriba). */
+/** Puntos de referencia en espacio UV (0–1, v desde arriba), calibrados al busto 1024×1024 de Richy. */
 export const faceRig = {
   disc: { x: 0.5, y: 0.58, r: 0.41 },
-  nose: { x: 0.505, y: 0.505, r: 0.04 },
+  nose: { x: 0.495, y: 0.506, r: 0.044 },
   cheeks: [
-    { x: 0.385, y: 0.53 },
-    { x: 0.625, y: 0.53 },
+    { x: 0.386, y: 0.522 },
+    { x: 0.604, y: 0.522 },
   ],
   face: { x: 0.5, y: 0.51, rx: 0.175, ry: 0.23 },
-  hairLine: 0.26,
-  sides: 0.19,
+  hairLine: 0.34,
+  sides: 0.175,
 };

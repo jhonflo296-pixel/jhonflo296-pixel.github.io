@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import {
   clickCycleFaces,
   faceExpressions,
@@ -9,7 +9,11 @@ import {
 } from '../content';
 import { FaceEngine } from '../face/engine';
 
-const HOLD_MS = 4500;
+const HOLD_MS = 5000;
+
+type Props = {
+  stageRef: RefObject<HTMLDivElement | null>;
+};
 
 function loadImage(src: string) {
   return new Promise<HTMLImageElement | null>((resolve) => {
@@ -21,33 +25,60 @@ function loadImage(src: string) {
   });
 }
 
+/** Expresión al agarrar el rostro según la zona (pelo/orejas, mejillas o centro). */
 function pickGrabFace(u: number, v: number): FaceKey {
   const side = Math.abs(u - 0.5);
   if (v < faceRig.hairLine || (side > faceRig.sides && v < 0.6)) return 'g_ouch';
-  if (side > 0.07 && v > 0.44 && v < 0.66) return 'g_squish';
+  if (side > 0.11 && v > 0.44 && v < 0.66) return 'g_squish';
   return 'g_grimace';
 }
 
-export function InteractiveProfileFace() {
-  const cardRef = useRef<HTMLDivElement>(null);
+/**
+ * Canvas WebGL2 a tamaño completo del hero + capa interactiva alineada sobre la tarjeta
+ * del perfil (igual que Otis): el canvas no bloquea botones ni enlaces del hero, pero
+ * permite que el rostro estirado como chicle sobresalga suavemente más allá del marco.
+ */
+export function InteractiveProfileFace({ stageRef }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const hitRef = useRef<HTMLDivElement>(null);
+  const ringRef = useRef<HTMLDivElement>(null);
 
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    const card = cardRef.current;
-    if (!canvas || !card) return;
+    const hit = hitRef.current;
+    const ring = ringRef.current;
+    if (!canvas || !hit || !ring) return;
 
     let engine: FaceEngine | null = null;
     let disposed = false;
     let resizeRaf = 0;
     const cleanups: (() => void)[] = [];
 
+    const stage = { x: 0, y: 0, size: 1 };
+
     const layout = () => {
-      const r = canvas.getBoundingClientRect();
-      if (!r.width || !r.height) return;
-      engine?.resize(r.width, r.height, Math.min(window.devicePixelRatio || 1, 2));
+      const s = stageRef.current;
+      if (!s) return;
+      const c = canvas.getBoundingClientRect();
+      const r = s.getBoundingClientRect();
+      if (!c.width || !c.height || !r.width || !r.height) return;
+
+      const size = Math.min(r.width, r.height) * 0.96;
+      const sx = r.left - c.left + (r.width - size) / 2;
+      const sy = r.top - c.top + Math.max(8, (r.height - size) * 0.54);
+
+      Object.assign(stage, { x: sx, y: sy, size });
+      Object.assign(hit.style, {
+        left: `${sx}px`,
+        top: `${sy}px`,
+        width: `${size}px`,
+        height: `${size}px`,
+      });
+
+      engine?.resize(c.width, c.height, Math.min(window.devicePixelRatio || 1, 2));
+      engine?.setStage(stage);
     };
 
     (async () => {
@@ -76,7 +107,6 @@ export function InteractiveProfileFace() {
       }
       const e = engine;
       layout();
-      e.setMode('avatar', 'base');
       e.start();
       e.warm();
 
@@ -91,6 +121,8 @@ export function InteractiveProfileFace() {
         { t: number; x: number; y: number; moved: number; u: number; v: number }
       >();
 
+      hit.dataset.face = 'base';
+
       const resolve = (k: FaceKey): FaceKey =>
         available.has(k)
           ? k
@@ -101,28 +133,38 @@ export function InteractiveProfileFace() {
       const show = (k: FaceKey, syncCycle = false) => {
         const next = resolve(k);
         currentFace = next;
+        hit.dataset.face = next;
         if (syncCycle) {
           cyclePos = Math.max(0, clickCycleFaces.indexOf(next));
         }
         e.setFace(next);
       };
 
+      // En reposo: los ojos siguen el cursor; pasar sobre la nariz lo pone bizco con mejillas infladas.
       const neutralFace = (): FaceKey => {
         if (!cursor) return 'base';
         const p = e.pick(cursor.x, cursor.y);
         if (p && Math.hypot(p.u - faceRig.nose.x, p.v - faceRig.nose.y) < faceRig.nose.r * 1.4) {
           return 'x_cross';
         }
-        const { cx, size } = e.getStageCenter();
-        const dx = (cursor.x - cx) / Math.max(size, 1);
-        if (dx < -0.32) return 'l_left';
-        if (dx > 0.32) return 'l_right';
+        const dx = (cursor.x - (stage.x + stage.size / 2)) / Math.max(stage.size, 1);
+        if (dx < -0.35) return 'l_left';
+        if (dx > 0.22) return 'l_right';
         return 'base';
       };
 
       const local = (ev: PointerEvent) => {
-        const r = canvas.getBoundingClientRect();
-        return { x: ev.clientX - r.left, y: ev.clientY - r.top };
+        const c = canvas.getBoundingClientRect();
+        return { x: ev.clientX - c.left, y: ev.clientY - c.top };
+      };
+
+      const setRing = (ev: PointerEvent, over: boolean) => {
+        if (ev.pointerType !== 'mouse') return;
+        ring.style.transform = `translate3d(${ev.clientX}px, ${ev.clientY}px, 0)`;
+        const on = over || e.held;
+        ring.dataset.on = on ? '1' : '';
+        ring.dataset.held = e.held ? '1' : '';
+        hit.style.cursor = on ? 'none' : '';
       };
 
       const onDown = (ev: PointerEvent) => {
@@ -131,7 +173,7 @@ export function InteractiveProfileFace() {
         const at = e.pick(p.x, p.y);
         if (!at) return;
         ev.preventDefault();
-        canvas.setPointerCapture(ev.pointerId);
+        hit.setPointerCapture(ev.pointerId);
         e.grab(ev.pointerId, at.u, at.v, p.x, p.y);
         downs.set(ev.pointerId, {
           t: performance.now(),
@@ -145,7 +187,7 @@ export function InteractiveProfileFace() {
           show(pickGrabFace(at.u, at.v));
         }
         interactMode = 'held';
-        canvas.style.cursor = 'grabbing';
+        setRing(ev, true);
       };
 
       const onMove = (ev: PointerEvent) => {
@@ -154,9 +196,8 @@ export function InteractiveProfileFace() {
         if (d) {
           d.moved = Math.max(d.moved, Math.hypot(p.x - d.x, p.y - d.y));
           e.drag(ev.pointerId, p.x, p.y);
-        } else if (ev.pointerType === 'mouse') {
-          canvas.style.cursor = e.pick(p.x, p.y) ? 'grab' : 'default';
         }
+        setRing(ev, !!e.pick(p.x, p.y));
       };
 
       const onUp = (ev: PointerEvent) => {
@@ -165,23 +206,27 @@ export function InteractiveProfileFace() {
         downs.delete(ev.pointerId);
         e.release(ev.pointerId);
         const p = local(ev);
-        if (ev.pointerType === 'mouse') {
-          canvas.style.cursor = e.pick(p.x, p.y) ? 'grab' : 'default';
-        }
+        setRing(ev, !!e.pick(p.x, p.y));
         if (downs.size) return;
 
         const isTap = performance.now() - d.t < 240 && d.moved < 8;
         if (isTap) {
           e.poke(d.u, d.v);
-          cyclePos = (cyclePos + 1) % clickCycleFaces.length;
-          show(clickCycleFaces[cyclePos], false);
+          // Primer toque desde reposo -> sorpresa (igual que Otis); toques seguidos recorren las 14 expresiones.
+          if (interactMode === 'held' && afterAt === 0) {
+            cyclePos = Math.max(0, clickCycleFaces.indexOf('x_shock'));
+            show('x_shock', false);
+          } else {
+            cyclePos = (cyclePos + 1) % clickCycleFaces.length;
+            show(clickCycleFaces[cyclePos], false);
+          }
         } else {
           let next: FaceKey;
           if (e.flush > 0.8) {
             next = 'x_dizzy';
           } else {
             const pool = releaseFaces.filter((k) => k !== lastRelease && available.has(k));
-            next = pool.length ? pool[Math.floor(Math.random() * pool.length)] : 'x_tongue';
+            next = pool.length ? pool[Math.floor(Math.random() * pool.length)] : 'base';
           }
           lastRelease = next;
           show(next, true);
@@ -190,112 +235,114 @@ export function InteractiveProfileFace() {
         afterAt = performance.now();
       };
 
-      // En móvil, solo bloquear el scroll cuando el toque empieza sobre el rostro.
+      // En móvil, solo bloquear el scroll cuando el toque empieza sobre píxeles opacos del personaje.
       const onTouchStart = (ev: TouchEvent) => {
-        if (!ev.touches.length) return;
-        const r = canvas.getBoundingClientRect();
-        const touch = ev.touches[0];
-        if (e.pick(touch.clientX - r.left, touch.clientY - r.top)) {
+        const t = ev.touches[0];
+        if (!t) return;
+        const c = canvas.getBoundingClientRect();
+        if (e.pick(t.clientX - c.left, t.clientY - c.top)) {
           ev.preventDefault();
         }
       };
 
-      const onGlobalMove = (ev: PointerEvent) => {
-        const r = canvas.getBoundingClientRect();
-        cursor = { x: ev.clientX - r.left, y: ev.clientY - r.top };
+      const onWindowMove = (ev: PointerEvent) => {
+        if (ev.pointerType !== 'mouse') return;
+        cursor = local(ev);
+        if (interactMode === 'neutral') {
+          const n = neutralFace();
+          if (n !== currentFace) show(n);
+        }
+      };
+
+      const onLeaveHit = () => {
+        if (!e.held) {
+          ring.dataset.on = '';
+          hit.style.cursor = '';
+        }
       };
 
       const onWindowLeave = () => {
         cursor = null;
+        ring.dataset.on = '';
       };
 
-      const watchId = window.setInterval(() => {
-        if (interactMode === 'after' && performance.now() - afterAt > HOLD_MS) {
+      const timer = window.setInterval(() => {
+        if (interactMode === 'after' && !e.held && performance.now() - afterAt > HOLD_MS) {
           interactMode = 'neutral';
-        }
-        if (interactMode === 'neutral') {
-          const next = neutralFace();
-          if (next !== currentFace) {
-            currentFace = resolve(next);
-            e.setFace(currentFace);
-          }
+          afterAt = 0;
+          show(neutralFace());
         }
       }, 120);
 
-      const ro = new ResizeObserver(() => {
-        cancelAnimationFrame(resizeRaf);
-        resizeRaf = requestAnimationFrame(layout);
+      const io = new IntersectionObserver(([entry]) => {
+        if (entry?.isIntersecting) e.start();
+        else e.stop();
       });
-      ro.observe(card);
+      io.observe(canvas);
 
-      const io = new IntersectionObserver(
-        (entries) => {
-          e.setPaused(!(entries[0]?.isIntersecting ?? true));
-        },
-        { threshold: 0.01 },
-      );
-      io.observe(card);
-
-      canvas.addEventListener('pointerdown', onDown);
-      canvas.addEventListener('pointermove', onMove);
-      canvas.addEventListener('pointerup', onUp);
-      canvas.addEventListener('pointercancel', onUp);
-      canvas.addEventListener('touchstart', onTouchStart, { passive: false });
-      window.addEventListener('pointermove', onGlobalMove, { passive: true });
+      hit.addEventListener('pointerdown', onDown);
+      hit.addEventListener('pointermove', onMove);
+      hit.addEventListener('pointerup', onUp);
+      hit.addEventListener('pointercancel', onUp);
+      hit.addEventListener('pointerleave', onLeaveHit);
+      hit.addEventListener('touchstart', onTouchStart, { passive: false });
+      window.addEventListener('pointermove', onWindowMove, { passive: true });
       document.addEventListener('pointerleave', onWindowLeave);
 
       cleanups.push(
-        () => window.clearInterval(watchId),
-        () => ro.disconnect(),
+        () => window.clearInterval(timer),
         () => io.disconnect(),
-        () => canvas.removeEventListener('pointerdown', onDown),
-        () => canvas.removeEventListener('pointermove', onMove),
-        () => canvas.removeEventListener('pointerup', onUp),
-        () => canvas.removeEventListener('pointercancel', onUp),
-        () => canvas.removeEventListener('touchstart', onTouchStart),
-        () => window.removeEventListener('pointermove', onGlobalMove),
+        () => hit.removeEventListener('pointerdown', onDown),
+        () => hit.removeEventListener('pointermove', onMove),
+        () => hit.removeEventListener('pointerup', onUp),
+        () => hit.removeEventListener('pointercancel', onUp),
+        () => hit.removeEventListener('pointerleave', onLeaveHit),
+        () => hit.removeEventListener('touchstart', onTouchStart),
+        () => window.removeEventListener('pointermove', onWindowMove),
         () => document.removeEventListener('pointerleave', onWindowLeave),
+        () => e.destroy(),
       );
     })();
+
+    const scheduleLayout = () => {
+      cancelAnimationFrame(resizeRaf);
+      resizeRaf = requestAnimationFrame(layout);
+    };
+    const ro = new ResizeObserver(scheduleLayout);
+    ro.observe(canvas);
+    if (stageRef.current) ro.observe(stageRef.current);
+    document.fonts?.ready.then(scheduleLayout);
 
     return () => {
       disposed = true;
       cancelAnimationFrame(resizeRaf);
+      ro.disconnect();
       cleanups.forEach((fn) => fn());
-      engine?.destroy();
     };
-  }, []);
+  }, [stageRef]);
 
   return (
-    <div
-      ref={cardRef}
-      className="relative mx-auto w-full max-w-[390px] overflow-hidden rounded-[28px] border border-white/[0.14] bg-[#0b0f18]/92 shadow-[0_24px_70px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.12)] lg:ml-auto lg:mr-0 lg:max-w-[420px]"
-    >
-      <div className="relative aspect-[4/4.3] w-full overflow-hidden lg:aspect-[4/5]">
-        {/* Halo sutil de fondo para integrar el personaje con el azul cian del portafolio */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0"
-          style={{
-            background:
-              'radial-gradient(circle at 50% 42%, rgba(56, 189, 248, 0.20) 0%, rgba(11, 15, 24, 0.92) 64%, #05070c 100%)',
-          }}
-        />
-
-        {failed ? (
+    <>
+      <canvas
+        ref={canvasRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-20 h-full w-full"
+      />
+      <div
+        ref={hitRef}
+        role="img"
+        aria-label="Personaje interactivo de Richy Da Freitas: haz clic o arrastra el rostro para estirar y cambiar entre sus 14 expresiones"
+        className="absolute z-30 select-none"
+      >
+        {failed && (
           <img
             src={profile.avatarUrl}
             alt={`Retrato de ${profile.name}, estudiante de Ingeniería de Sistemas`}
-            className="relative z-10 h-full w-full object-cover object-top"
-          />
-        ) : (
-          <canvas
-            ref={canvasRef}
-            aria-label="Personaje interactivo de perfil: haz clic para cambiar entre 14 expresiones o arrastra para estirar el rostro"
-            className="relative z-10 block h-full w-full select-none"
+            className="h-full w-full object-contain"
           />
         )}
       </div>
-    </div>
+      <div ref={ringRef} aria-hidden="true" className="grab-ring" />
+    </>
   );
 }
