@@ -50,6 +50,8 @@ export interface ProjectItem {
   alt: string;
   repoUrl: string;
   demoUrl?: string;
+  primaryAction?: 'repo' | 'demo';
+  primaryLabel?: string;
 }
 
 export const projects: ProjectItem[] = [
@@ -67,9 +69,12 @@ export const projects: ProjectItem[] = [
       'Exportación simultánea en WebP 512×512 transparente, MP4 H.264+AAC, audio Opus/MP3 y paquete ZIP descargable con un clic.',
     ],
     stack: ['Python', 'FastAPI', 'Gemini Vision', 'JavaScript', 'Docker'],
-    image: '/projects/stickboom.jpg',
-    alt: 'Visual de StickBoom: estudio oscuro de audio y stickers inteligentes con ondas luminosas cian.',
+    image: '/projects/stickboom.jpg?v=2',
+    alt: 'Portada oficial de StickBoom: personaje 3D con audífonos sosteniendo su celular rodeado de ondas de audio, stickers y emojis para WhatsApp.',
     repoUrl: 'https://github.com/jhonflo296-pixel/stickboom',
+    demoUrl: 'https://stickboom.flores.loc.cc/',
+    primaryAction: 'demo',
+    primaryLabel: 'Abrir plataforma',
   },
   {
     index: '02',

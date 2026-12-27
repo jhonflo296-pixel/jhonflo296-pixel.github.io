@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, Github, Info } from 'lucide-react';
+import { ArrowUpRight, Github, Globe, Info } from 'lucide-react';
 import { projects, type ProjectItem } from '../content';
 import { clamp, drive, range } from '../lib/scroll';
 import { ProjectModal } from './ProjectModal';
@@ -89,8 +89,8 @@ export function ProjectReel() {
 
             <div className="flex flex-col gap-2 sm:items-end">
               <p className="hidden max-w-sm text-right text-xs leading-relaxed text-[#92a0b8] md:block">
-                Cada proyecto enlaza directo a su repositorio real en GitHub y resuelve un caso
-                concreto con código propio.
+                Cada proyecto enlaza directo a su plataforma oficial o repositorio en GitHub y
+                resuelve un caso concreto con código propio.
               </p>
               <p className="hud-mono flex items-center gap-3 text-[#92a0b8]" aria-hidden="true">
                 <span ref={nowRef} className="text-[#f3f6fb]">
@@ -157,36 +157,62 @@ export function ProjectReel() {
                       </ul>
 
                       <div className="mt-3.5 flex flex-wrap items-center gap-2">
-                        <a
-                          href={project.repoUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 rounded-full bg-[#f3f6fb] px-4 py-2 text-xs font-semibold text-[#05070c] transition-colors duration-200 hover:bg-[#38bdf8]"
-                        >
-                          <Github size={13} />
-                          <span>Ver código</span>
-                          <ArrowUpRight size={13} />
-                        </a>
+                        {project.primaryAction === 'demo' && project.demoUrl ? (
+                          <>
+                            <a
+                              href={project.demoUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 rounded-full bg-[#f3f6fb] px-4 py-2 text-xs font-semibold text-[#05070c] transition-colors duration-200 hover:bg-[#38bdf8]"
+                            >
+                              <Globe size={13} />
+                              <span>{project.primaryLabel ?? 'Abrir plataforma'}</span>
+                              <ArrowUpRight size={13} />
+                            </a>
 
-                        <button
-                          type="button"
-                          onClick={() => setSelectedProject(project)}
-                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/14 bg-[#111725]/70 px-3.5 py-2 text-xs font-medium text-[#f3f6fb] transition-colors duration-200 hover:border-[#38bdf8] hover:text-[#38bdf8]"
-                        >
-                          <Info size={13} />
-                          <span>Detalles</span>
-                        </button>
+                            <button
+                              type="button"
+                              onClick={() => setSelectedProject(project)}
+                              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/14 bg-[#111725]/70 px-3.5 py-2 text-xs font-medium text-[#f3f6fb] transition-colors duration-200 hover:border-[#38bdf8] hover:text-[#38bdf8]"
+                            >
+                              <Info size={13} />
+                              <span>Detalles</span>
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <a
+                              href={project.repoUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 rounded-full bg-[#f3f6fb] px-4 py-2 text-xs font-semibold text-[#05070c] transition-colors duration-200 hover:bg-[#38bdf8]"
+                            >
+                              <Github size={13} />
+                              <span>Ver código</span>
+                              <ArrowUpRight size={13} />
+                            </a>
 
-                        {project.demoUrl && (
-                          <a
-                            href={project.demoUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 rounded-full border border-[#38bdf8]/40 bg-[#38bdf8]/10 px-3.5 py-2 text-xs font-medium text-[#e0f2fe] transition-colors duration-200 hover:bg-[#38bdf8] hover:text-[#05070c]"
-                          >
-                            <span>Demo</span>
-                            <ArrowUpRight size={13} />
-                          </a>
+                            <button
+                              type="button"
+                              onClick={() => setSelectedProject(project)}
+                              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/14 bg-[#111725]/70 px-3.5 py-2 text-xs font-medium text-[#f3f6fb] transition-colors duration-200 hover:border-[#38bdf8] hover:text-[#38bdf8]"
+                            >
+                              <Info size={13} />
+                              <span>Detalles</span>
+                            </button>
+
+                            {project.demoUrl && (
+                              <a
+                                href={project.demoUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1.5 rounded-full border border-[#38bdf8]/40 bg-[#38bdf8]/10 px-3.5 py-2 text-xs font-medium text-[#e0f2fe] transition-colors duration-200 hover:bg-[#38bdf8] hover:text-[#05070c]"
+                              >
+                                <span>Demo</span>
+                                <ArrowUpRight size={13} />
+                              </a>
+                            )}
+                          </>
                         )}
                       </div>
                     </div>

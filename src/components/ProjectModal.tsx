@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { ArrowUpRight, CheckCircle2, Github, X } from 'lucide-react';
+import { ArrowUpRight, CheckCircle2, Github, Globe, X } from 'lucide-react';
 import type { ProjectItem } from '../content';
 
 interface ProjectModalProps {
@@ -56,7 +56,7 @@ export function ProjectModal({ project, onClose }: ProjectModalProps) {
             src={project.image}
             alt={project.alt}
             decoding="sync"
-            className="aspect-[16/9] max-h-[250px] w-full object-cover"
+            className="aspect-[16/9] max-h-[320px] w-full object-cover object-top"
           />
         </div>
 
@@ -102,27 +102,55 @@ export function ProjectModal({ project, onClose }: ProjectModalProps) {
         </ul>
 
         <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-white/[0.08] pt-5">
-          <a
-            href={project.repoUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 rounded-full bg-[#f3f6fb] px-5 py-2.5 text-sm font-semibold text-[#05070c] transition-colors duration-200 hover:bg-[#38bdf8]"
-          >
-            <Github size={15} />
-            <span>Ver repositorio</span>
-            <ArrowUpRight size={14} />
-          </a>
+          {project.primaryAction === 'demo' && project.demoUrl ? (
+            <>
+              <a
+                href={project.demoUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 rounded-full bg-[#f3f6fb] px-5 py-2.5 text-sm font-semibold text-[#05070c] transition-colors duration-200 hover:bg-[#38bdf8]"
+              >
+                <Globe size={15} />
+                <span>{project.primaryLabel ?? 'Abrir plataforma'}</span>
+                <ArrowUpRight size={14} />
+              </a>
 
-          {project.demoUrl && (
-            <a
-              href={project.demoUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-full border border-[#38bdf8]/50 bg-[#38bdf8]/10 px-5 py-2.5 text-sm font-medium text-[#e0f2fe] transition-colors duration-200 hover:bg-[#38bdf8] hover:text-[#05070c]"
-            >
-              <span>Abrir demo en vivo</span>
-              <ArrowUpRight size={14} />
-            </a>
+              <a
+                href={project.repoUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 rounded-full border border-[#38bdf8]/50 bg-[#38bdf8]/10 px-5 py-2.5 text-sm font-medium text-[#e0f2fe] transition-colors duration-200 hover:bg-[#38bdf8] hover:text-[#05070c]"
+              >
+                <Github size={15} />
+                <span>Ver repositorio</span>
+                <ArrowUpRight size={14} />
+              </a>
+            </>
+          ) : (
+            <>
+              <a
+                href={project.repoUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 rounded-full bg-[#f3f6fb] px-5 py-2.5 text-sm font-semibold text-[#05070c] transition-colors duration-200 hover:bg-[#38bdf8]"
+              >
+                <Github size={15} />
+                <span>Ver repositorio</span>
+                <ArrowUpRight size={14} />
+              </a>
+
+              {project.demoUrl && (
+                <a
+                  href={project.demoUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 rounded-full border border-[#38bdf8]/50 bg-[#38bdf8]/10 px-5 py-2.5 text-sm font-medium text-[#e0f2fe] transition-colors duration-200 hover:bg-[#38bdf8] hover:text-[#05070c]"
+                >
+                  <span>Abrir demo en vivo</span>
+                  <ArrowUpRight size={14} />
+                </a>
+              )}
+            </>
           )}
         </div>
       </div>
