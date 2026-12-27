@@ -16,16 +16,15 @@ export const profile = {
   avatarUrl: '/faces/base.webp?v=richy4',
   heroEyebrow: 'Ingeniería de Sistemas · IA · Web 3D',
   heroLead:
-    'Estudiante de Ingeniería de Sistemas en Perú. Diseño y programo productos digitales completos: desde sistemas logísticos con rastreo GPS y automatizaciones con visión artificial hasta experiencias 3D que corren fluidas en cualquier navegador.',
+    'Estudiante de Ingeniería de Sistemas en Perú. Diseño y programo productos digitales completos: desde automatizaciones con visión artificial y experiencias web colaborativas hasta escenas 3D que corren fluidas en cualquier navegador.',
   vibeLines: [
     'stickboom · Gemini Vision + audio → listo para WhatsApp',
-    'solclean-app · Pedidos, almacén y rastreo GPS en vivo',
     'arbol-navidad · 120 adornos colaborativos en tiempo real',
-    'galaxia-3d · Three.js desplegado en producción',
+    'galaxia-3d · Three.js interactivo desplegado en vivo',
   ],
   metrics: [
     { value: '8', label: 'Repositorios públicos' },
-    { value: '4', label: 'Sistemas en producción / demo' },
+    { value: '3', label: 'Sistemas en producción / demo' },
     { value: 'Full Stack · IA', label: 'Ingeniería de Sistemas' },
   ],
 };
@@ -78,24 +77,6 @@ export const projects: ProjectItem[] = [
   },
   {
     index: '02',
-    name: 'Sol Clean Perú',
-    category: 'Logística & GPS en Vivo',
-    year: '2026',
-    summary:
-      'Sistema web integral de pedidos, almacén, repartidores y rastreo GPS en tiempo real para eliminar los cuellos de botella de la toma de pedidos manual por WhatsApp.',
-    impact: 'Conecta tienda con carrito, cálculo de impuestos y checkout geolocalizado con OpenStreetMap.',
-    highlights: [
-      'Flujo completo entre cliente, almacén y repartidor en una misma aplicación web tipada en TypeScript con Vite.',
-      'Checkout geolocalizado sobre OpenStreetMap con selección precisa de dirección y cálculo automático de impuestos.',
-      'Seguimiento GPS en vivo para reducir errores de despacho y acelerar la entrega de pedidos institucionales.',
-    ],
-    stack: ['TypeScript', 'Vite', 'OpenStreetMap', 'CSS'],
-    image: '/projects/solclean.jpg',
-    alt: 'Visual de Sol Clean Perú: mapa topográfico oscuro en 3D con rutas de entrega GPS iluminadas.',
-    repoUrl: 'https://github.com/jhonflo296-pixel/solclean-app',
-  },
-  {
-    index: '03',
     name: 'Árbol de Navidad Interactivo',
     category: 'Web Colaborativa',
     year: '2026',
@@ -116,23 +97,25 @@ export const projects: ProjectItem[] = [
     primaryLabel: 'Abrir plataforma',
   },
   {
-    index: '04',
+    index: '03',
     name: 'Galaxia 3D de Flores Amarillas',
     category: 'Gráficos 3D · Three.js',
     year: '2026',
     summary:
       'Escena espacial interactiva en Three.js con agujero negro central, anillo luminoso, girasoles orbitando en 3D, más de 150 frases flotantes y audio integrado.',
-    impact: 'Soporte fluido para órbita táctil, ratón y zoom desplegado en producción en Vercel.',
+    impact: 'Soporte fluido para órbita táctil, ratón, zoom y música ambiental en demostración web interactiva.',
     highlights: [
       'Renderizado 3D en tiempo real con Three.js: agujero negro central con resplandor dorado, anillo tipo Saturno y campo de estrellas.',
       'Más de 150 frases flotantes orbitando junto a ramos de flores amarillas con controles de rotación táctil, mouse y zoom.',
-      'Audio ambiental opcional activado por gesto del usuario, empaquetado con Docker y desplegado en producción en Vercel.',
+      'Audio ambiental opcional activado por gesto del usuario y demostración HTML interactiva lista para explorar en vivo.',
     ],
-    stack: ['Three.js', 'JavaScript', 'Docker', 'Vercel'],
-    image: '/projects/galaxia-flores.jpg',
-    alt: 'Visual de Galaxia 3D de Flores Amarillas: anillo cósmico dorado y flores luminosas orbitando en el espacio.',
+    stack: ['Three.js', 'JavaScript', 'WebGL', 'HTML5'],
+    image: '/projects/galaxia-flores.jpg?v=2',
+    alt: 'Escena 3D real de Galaxia 3D de Flores Amarillas con agujero negro central, anillo dorado tipo Saturno, girasoles, ramos amarillos y frases luminosas orbitando.',
     repoUrl: 'https://github.com/jhonflo296-pixel/flores-amarillas',
-    demoUrl: 'https://flores-amarillas-sepia-zeta.vercel.app',
+    demoUrl: '/demos/galaxia-flores/index.html',
+    primaryAction: 'demo',
+    primaryLabel: 'Abrir plataforma',
   },
 ];
 
@@ -212,9 +195,9 @@ export interface StackDetail {
 
 export const stackDetails: Record<string, StackDetail> = {
   TypeScript: {
-    role: 'Tipado estricto de extremo a extremo para la tienda, gestión de almacén, estados de reparto y checkout geolocalizado.',
-    project: 'Sol Clean Perú',
-    repoUrl: 'https://github.com/jhonflo296-pixel/solclean-app',
+    role: 'Tipado estricto de extremo a extremo para componentes interactivos, física WebGL2, modales y datos del portafolio web.',
+    project: 'Portafolio Richy Da Freitas',
+    repoUrl: 'https://github.com/jhonflo296-pixel/jhonflo296-pixel.github.io',
   },
   JavaScript: {
     role: 'Lógica interactiva de cliente, controles 3D orbitales, sincronización de eventos y automatización del navegador.',
@@ -238,13 +221,13 @@ export const stackDetails: Record<string, StackDetail> = {
   },
   React: {
     role: 'Arquitectura modular de componentes reactivos, hooks de estado y animaciones sincronizadas sin re-renders costosos.',
-    project: 'Portafolio · Sol Clean',
-    repoUrl: 'https://github.com/jhonflo296-pixel/solclean-app',
+    project: 'Portafolio Richy Da Freitas',
+    repoUrl: 'https://github.com/jhonflo296-pixel/jhonflo296-pixel.github.io',
   },
   Vite: {
     role: 'Empaquetado ultrarrápido y recarga instantánea para aplicaciones web modernas en TypeScript.',
-    project: 'Sol Clean Perú',
-    repoUrl: 'https://github.com/jhonflo296-pixel/solclean-app',
+    project: 'Portafolio Richy Da Freitas',
+    repoUrl: 'https://github.com/jhonflo296-pixel/jhonflo296-pixel.github.io',
   },
   'Tailwind CSS': {
     role: 'Sistema de diseño utilitario con tokens coherentes, espaciado limpio y contraste verificado en escritorio y móvil.',

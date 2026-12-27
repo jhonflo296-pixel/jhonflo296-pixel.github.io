@@ -70,7 +70,7 @@ export function ProjectReel() {
         ref={stageRef}
         id="proyectos"
         className="stage bg-[#05070c]"
-        style={{ height: '320svh' }}
+        style={{ height: '240svh' }}
         aria-labelledby="proyectos-heading"
       >
         <div className="stage__pin reel">
@@ -82,15 +82,15 @@ export function ProjectReel() {
                 className="mt-2 font-medium tracking-[-0.03em] text-[#f3f6fb]"
                 style={{ fontSize: 'clamp(1.75rem, 3.8vw, 3.2rem)', lineHeight: 1 }}
               >
-                Cuatro sistemas, cero{' '}
+                Tres sistemas, cero{' '}
                 <em className="serif-word text-[#38bdf8]">relleno</em>.
               </h2>
             </div>
 
             <div className="flex flex-col gap-2 sm:items-end">
               <p className="hidden max-w-sm text-right text-xs leading-relaxed text-[#92a0b8] md:block">
-                Cada proyecto enlaza directo a su plataforma oficial o repositorio en GitHub y
-                resuelve un caso concreto con código propio.
+                Cada proyecto enlaza directo a su plataforma interactiva y resuelve un caso
+                concreto con código propio.
               </p>
               <p className="hud-mono flex items-center gap-3 text-[#92a0b8]" aria-hidden="true">
                 <span ref={nowRef} className="text-[#f3f6fb]">
